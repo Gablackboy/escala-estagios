@@ -1,0 +1,9 @@
+dist/
+
+# secrets and local data
+.env
+.env.*
+!.env.example
+*.db
+*.sqlite
+node_modules/
