@@ -1,38 +1,29 @@
-# Escala CFP — código-fonte exportado
+# Escala CFP
 
-Exportação sanitizada da versão atual recuperada da fonte remota do Site Escala CFP. O Site publicado não foi alterado.
+Sistema de escala de estágios do CFP (Corpo de Bombeiros Militar do Paraná). Roda como uma Função da Vercel, com banco e login no Supabase.
 
 ## Estrutura
 
 - `src/`: HTML, CSS, cliente, servidor e regras de escala.
-- `drizzle/`: schema e migrations SQL do banco D1/SQLite.
-- `build.mjs`: gera `dist/server/index.js` para o runtime atual.
-- `scripts/preview.mjs`: prévia local do worker.
-- `package.json`: scripts e tipo de módulo.
-- `.env.example`: referência de configuração sem segredos.
+- `build.mjs`: gera `api/index.js` (função da Vercel; o arquivo gerado fica versionado).
+- `supabase/migrations/`: SQL do banco (schema `escala` + funções `public.escala_*`).
+- `scripts/dev.mjs`: servidor local.
 
-Dependências são declaradas nos arquivos de configuração; `node_modules`, banco local, registros e dados de produção não fazem parte do ZIP.
+## Configuração
+
+1. **Banco:** rode `supabase/migrations/20261211000000_escala.sql` no SQL Editor do projeto Supabase. As tabelas ficam no schema `escala`, fora da API REST; só a chave secreta do servidor chama as funções.
+2. **Login:** em Authentication > Providers, ative o Google. Em Authentication > URL Configuration, cadastre o domínio da Vercel em Site URL / Redirect URLs.
+3. **Vercel:** em Settings > Environment Variables, defina `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (e, opcional, `SUPABASE_JWKS_URL`). Veja `.env.example`. A chave secreta nunca deve ir para o repositório.
+
+## Acesso
+
+O servidor valida o token do Supabase (assinatura via JWKS, emissor e audiência) e exige login Google. Só contas `@cbm.pr.gov.br` entram, exceto o administrador. Escalantes novos ficam como pedido pendente até o administrador liberar o pelotão.
 
 ## Execução local
 
-Requer Node.js 18+.
+Requer Node.js 20+. Copie `.env.example` para `.env`, preencha e rode:
 
 ```bash
 npm install
-npm run build
-npm run dev -- --port 5173
+npm run dev
 ```
-
-A prévia local usa um banco em memória para a sessão. Para testar o banco completo, aplique as migrations SQL em um SQLite/D1 compatível e forneça o binding `DB` no runtime.
-
-## Banco e migrations
-
-Execute, na ordem, `drizzle/0000_schema.sql`, `drizzle/0001_requests.sql` e `drizzle/0002_slot_teams.sql` no banco vazio do ambiente escolhido. Não há dump nem registros reais neste pacote.
-
-## Vercel
-
-A versão atual foi estruturada para o runtime de Worker/Site com binding D1 (`env.DB`) e cabeçalhos de identidade do ambiente. Portanto, não existe um `vercel.json` inventado nesta exportação. Para hospedar na Vercel, mantenha o frontend estático e adapte `src/server.js` para uma Vercel Function/Route Handler, substituindo o binding D1 por um banco acessível pela Vercel e implementando a autenticação Google/OIDC do domínio `cbm.pr.gov.br`. Depois, defina as variáveis no painel da Vercel a partir de `.env.example` e gere o build conforme o framework escolhido.
-
-## Sanitização
-
-Para cumprir a solicitação de não expor dados pessoais ou credenciais, o ZIP não contém `.git`, `.openai/hosting.json`, tokens, chaves, banco, registros reais ou e-mail pessoal. Identificadores de identidade embutidos no código exportado foram substituídos por placeholders funcionais (`admin@cbm.pr.gov.br` e `echo@cbm.pr.gov.br`); isso não modifica o Site publicado.

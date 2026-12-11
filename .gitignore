@@ -1,5 +1,3 @@
-dist/
-
 # secrets and local data
 .env
 .env.*
@@ -7,3 +5,4 @@ dist/
 *.db
 *.sqlite
 node_modules/
+.vercel/

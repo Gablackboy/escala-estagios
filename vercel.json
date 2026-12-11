@@ -1,10 +1,6 @@
 {
-  "version": 2,
+  "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build",
-  "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "/dist/server/index.js"
-    }
-  ]
+  "outputDirectory": "public",
+  "rewrites": [{"source": "/(.*)", "destination": "/api/index"}]
 }

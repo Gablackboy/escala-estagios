@@ -16,13 +16,15 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const date=d=>d.slice(8)+'/'+d.slice(5,7);
 const option=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':'')+'>'+esc(t)+'</option>';
 function tell(m){msg.textContent=m;clearTimeout(tell.timer);tell.timer=setTimeout(()=>msg.textContent='',6500)}
-async function api(path,data){const r=await fetch('/api/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});const j=await r.json();if(!r.ok)throw Object.assign(Error(j.error||'Falha ao acessar os dados.'),{details:j});return j}
+async function authHeaders(json){const t=await token();return {...(t?{Authorization:'Bearer '+t}:{}),...(json?{'Content-Type':'application/json'}:{})}}
+async function api(path,data){const r=await fetch('/api/'+path,{...(data?{method:'POST',body:JSON.stringify(data)}:{}),headers:await authHeaders(!!data)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error||'Falha ao acessar os dados.'),{details:j});return j}
 async function refresh(){state=await api('state');render()}
 const teams=()=>state.isAdmin?state.platoons:[state.scope];
 function render(){
  const views=['Escalas','Militares','Exportar PDFs',...(state.isAdmin?['Acessos']:[])];
- app.innerHTML='<div class="hero"><span class="eyebrow">CFP · Estágio operacional</span><h1>'+({'Escalas':'Quadro de escalas','Militares':'Cadastro de militares','Exportar PDFs':'Exportar escalas','Acessos':'Acessos dos escalantes'})[view]+'</h1><span class="meta">'+esc(state.email)+' · '+(state.isAdmin?'Administrador':'Pelotão '+state.scope)+'</span> · <a target="_top" href="/signout-with-chatgpt?return_to=/">Sair</a></div><nav class="nav">'+views.map(v=>'<button data-view="'+v+'" class="'+(view===v?'on':'')+'">'+v+(v==='Acessos'&&state.pending.length?' ('+state.pending.length+')':'')+'</button>').join('')+'</nav><div id="body"></div>';
+ app.innerHTML='<div class="hero"><span class="eyebrow">CFP · Estágio operacional</span><h1>'+({'Escalas':'Quadro de escalas','Militares':'Cadastro de militares','Exportar PDFs':'Exportar escalas','Acessos':'Acessos dos escalantes'})[view]+'</h1><span class="meta">'+esc(state.email)+' · '+(state.isAdmin?'Administrador':'Pelotão '+state.scope)+'</span> · <a href="#" id="signout">Sair</a></div><nav class="nav">'+views.map(v=>'<button data-view="'+v+'" class="'+(view===v?'on':'')+'">'+v+(v==='Acessos'&&state.pending.length?' ('+state.pending.length+')':'')+'</button>').join('')+'</nav><div id="body"></div>';
  app.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{view=b.dataset.view;render()});
+ app.querySelector('#signout').onclick=e=>{e.preventDefault();signOut()};
  ({Escalas:roster,Militares:people,'Exportar PDFs':exportsUI,Acessos:access})[view]();
 }
 const body=()=>app.querySelector('#body');
@@ -54,13 +56,22 @@ function people(){
  const rows=lines.filter(r=>r.some(v=>String(v).trim())).map(line=>{const r=Object.fromEntries(keys.map((k,i)=>[k,line[idx[i]]||'']));r.platoon=state.platoons.find(t=>normalize(t)===normalize(r.platoon))||r.platoon;return r});
  await api('people',{rows});await refresh();tell(rows.length+' militares cadastrados.')});
 }
+async function download(url,button){
+ button.disabled=true;
+ try{
+  const r=await fetch(url,{headers:await authHeaders(false)});
+  if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Falha ao gerar o PDF.');
+  const name=/filename="([^"]+)"/.exec(r.headers.get('content-disposition')||'')?.[1]||'escala.pdf';
+  const link=document.createElement('a');link.href=URL.createObjectURL(await r.blob());link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(link.href),1e4);
+ }catch(e){tell(e.message)}finally{button.disabled=false}
+}
 async function action(b,f){b.disabled=true;try{await f()}catch(e){tell(e.message)}finally{b.disabled=false}}
 function exportsUI(){
  body().innerHTML='<section><h2>Período da escala</h2><div class="tabs">'+['all','specific'].map((m,i)=>'<button data-mode="'+m+'" class="'+(scopeDates===m?'on':'')+'">'+['Todos os dias','Dias específicos'][i]+'</button>').join('')+'</div>'+(scopeDates==='specific'?'<div class="dates">'+state.days.map(d=>'<label><input type="checkbox" value="'+d+'" '+(selection.has(d)?'checked':'')+'>'+date(d)+'</label>').join('')+'</div>':'')+'</section><section><h2>Arquivos por batalhão e COBOM</h2><p>As vagas em aberto saem com os campos de nome e documento em branco.</p><div class="line">'+[1,6,7].map(n=>'<button data-bbm="'+n+'">Baixar '+n+'º BBM</button>').join('')+'<button data-bbm="cobom">Baixar COBOM</button></div></section>';
  if(state.isAdmin){body().insertAdjacentHTML('beforeend','<section><h2>Carga horária do estágio</h2><p>Informe a duração confirmada para constar no cabeçalho e na coluna Plantão do PDF.</p><form id="duration"><div class="line"><label>Data<select name="day">'+state.days.map(d=>option(d,date(d),d===day)).join('')+'</select></label><label>Horas<input type="number" min="1" max="24" required name="hours"></label><button>Salvar duração</button></div></form></section>');const f=document.querySelector('#duration');const load=()=>{f.hours.value=state.durations[f.day.value]||'';f.hours.disabled=!!state.fixedHours[f.day.value];f.querySelector('button').disabled=f.hours.disabled};f.day.onchange=load;load();f.onsubmit=e=>{e.preventDefault();action(e.submitter,async()=>{const d=f.day.value,h=Number(f.hours.value);await api('duration',{day:d,hours:h});state.durations[d]=h;tell('Carga horária salva.')})}}
  body().querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{scopeDates=b.dataset.mode;exportsUI()});
  body().querySelectorAll('input[type=checkbox]').forEach(b=>b.onchange=()=>b.checked?selection.add(b.value):selection.delete(b.value));
- body().querySelectorAll('[data-bbm]').forEach(b=>b.onclick=()=>{let ds=scopeDates==='all'?state.days:[...selection];if(b.dataset.bbm==='cobom'){ds=ds.filter(d=>state.slots.some(s=>s.board==='COBOM'&&s.day===d));if(!ds.length)return tell('Nenhum turno do COBOM nas datas selecionadas.');}if(!ds.length)return tell('Selecione ao menos uma data.');if(b.dataset.bbm!=='cobom'){ds=ds.filter(d=>state.slots.some(s=>s.bbm===Number(b.dataset.bbm)&&s.day===d));if(!ds.length)return tell('Este batalhão não tem vagas nas datas selecionadas.');}location.href='/api/pdf?bbm='+b.dataset.bbm+'&days='+ds.join(',')});
+ body().querySelectorAll('[data-bbm]').forEach(b=>b.onclick=()=>{let ds=scopeDates==='all'?state.days:[...selection];if(b.dataset.bbm==='cobom'){ds=ds.filter(d=>state.slots.some(s=>s.board==='COBOM'&&s.day===d));if(!ds.length)return tell('Nenhum turno do COBOM nas datas selecionadas.');}if(!ds.length)return tell('Selecione ao menos uma data.');if(b.dataset.bbm!=='cobom'){ds=ds.filter(d=>state.slots.some(s=>s.bbm===Number(b.dataset.bbm)&&s.day===d));if(!ds.length)return tell('Este batalhão não tem vagas nas datas selecionadas.');}download('/api/pdf?bbm='+b.dataset.bbm+'&days='+ds.join(','),b)});
 }
 function access(){
  body().innerHTML='<section><h2>Liberar escalante</h2><form><div class="grid"><label>E-mail funcional<input required type="email" name="email" placeholder="nome@cbm.pr.gov.br"></label>'+teamSelect+state.platoons.map(t=>option(t,t)).join('')+'</select></label></div><button>Liberar acesso</button></form></section><section><h2>Escalantes autorizados</h2>'+state.access.map(a=>'<div class="item">'+esc(a.email)+' · '+esc(a.platoon)+' <button data-email="'+esc(a.email)+'">Revogar</button></div>').join('')+'</section>';
@@ -71,6 +82,8 @@ function access(){
 refresh().catch(e=>{
  const code=e.details?.code, pending=code==='pending';
  const notify=pending?'mailto:admin@cbm.pr.gov.br?subject='+encodeURIComponent('Pedido de acesso ao Escala CFP')+'&body='+encodeURIComponent('Solicito acesso para '+e.details.email+'. Meu pelotão: '):'';
- const login=code==='signin'?'<p>Escalantes: escolha Continuar com Google e use o e-mail funcional. Administrador: use a mesma conta desta conversa.</p><a class="action" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar</a>':'';
- app.innerHTML='<section class="login"><span class="eyebrow">Área dos escalantes</span><h1>'+ (pending?'Pedido registrado':'Escala CFP')+'</h1><p>'+esc(e.message)+'</p>'+login+(pending?'<p>Seu pedido já aparece em Acessos. Você também pode avisar o administrador por e-mail.</p><a class="action" href="'+esc(notify)+'">Avisar por e-mail</a> ':'')+(code&&code!=='signin'?'<a target="_top" href="/signout-with-chatgpt?return_to=/">Trocar conta</a>':'')+'</section>';
+ const login=code==='signin'?'<p>Entre com a conta Google do seu e-mail funcional @cbm.pr.gov.br.</p><button class="action" id="login">Continuar com Google</button>':'';
+ app.innerHTML='<section class="login"><span class="eyebrow">Área dos escalantes</span><h1>'+ (pending?'Pedido registrado':'Escala CFP')+'</h1><p>'+esc(e.message)+'</p>'+login+(pending?'<p>Seu pedido já aparece em Acessos. Você também pode avisar o administrador por e-mail.</p><a class="action" href="'+esc(notify)+'">Avisar por e-mail</a> ':'')+(code&&code!=='signin'?'<a href="#" id="signout">Trocar conta</a>':'')+'</section>';
+ app.querySelector('#login')?.addEventListener('click',e=>action(e.target,signIn));
+ app.querySelector('#signout')?.addEventListener('click',e=>{e.preventDefault();signOut()});
 });
