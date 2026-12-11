@@ -31,7 +31,7 @@ for(let offset=0;offset<35;offset++){
 }
 
 const nightShifts={10:10,11:13,14:10,15:10,16:10,17:10,18:13};
-const fixedHours=Object.fromEntries(days.map(d=>[d,24]));
+export const fixedHours=Object.fromEntries(days.map(d=>[d,24]));
 const nightUnits=[[1,'Boqueirão'],[1,'Centro'],[1,'Portão'],[6,'Afonso Pena'],[6,'Piraquara']];
 for(const [date,hours] of Object.entries(nightShifts)){
  const day='2026-12-'+date;

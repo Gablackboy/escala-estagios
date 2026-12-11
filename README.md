@@ -5,7 +5,7 @@ Sistema de escala de estágios do CFP (Corpo de Bombeiros Militar do Paraná). R
 ## Estrutura
 
 - `src/`: HTML, CSS, cliente, servidor e regras de escala.
-- `build.mjs`: gera `api/index.js` (função da Vercel; o arquivo gerado fica versionado).
+- `build.mjs`: gera `src/page.generated.js` (a página, com o cliente empacotado; fica versionado). `api/index.js` só reexporta `src/server.js`, a função da Vercel.
 - `supabase/migrations/`: SQL do banco (schema `escala` + funções `public.escala_*`).
 - `scripts/dev.mjs`: servidor local.
 

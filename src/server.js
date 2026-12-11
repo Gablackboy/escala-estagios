@@ -1,3 +1,5 @@
+import {platoons,days,slots,fixedHours} from './schedule.mjs';
+import HTML from './page.generated.js';
 import {createClient} from '@supabase/supabase-js';
 import {createRemoteJWKSet,jwtVerify} from 'jose';
 const echoEmail='echo@cbm.pr.gov.br';
