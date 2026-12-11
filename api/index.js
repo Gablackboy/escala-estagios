@@ -93,7 +93,13 @@ function page(env){
 // A Vercel pode passar um segundo argumento (contexto); o ambiente real é process.env.
 export default {async fetch(req,context){
  try{return await handle(req,context&&(context.SUPABASE_URL||context.RPC)?context:process.env)}
- catch(e){console.error('escala:',e);return json({error:'Erro interno do servidor. Veja os logs da função na Vercel.',code:'server'},500)}
+ catch(e){
+  console.error('escala:',e);
+  const m=String(e?.message||e);
+  const known=e?.code==='PGRST202'||/could not find the function|schema cache/i.test(m)?'O banco ainda não foi preparado: rode o SQL de supabase/migrations no SQL Editor do Supabase.'
+   :/invalid api key|apikey|jwt|unauthorized/i.test(m)?'O Supabase recusou a SUPABASE_SECRET_KEY. Confira se é a chave secreta do projeto certo.':null;
+  return json({error:(known||'Erro interno do servidor.')+' ['+m.replace(/\s+/g,' ').slice(0,160)+']',code:'server'},known?503:500);
+ }
 }};
 async function handle(req,env){
  const url=new URL(req.url,'https://'+(req.headers.get('host')||'localhost')),path=url.pathname.replace(/^\/api\/index/,'')||'/';
