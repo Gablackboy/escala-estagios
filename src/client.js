@@ -17,7 +17,7 @@ const date=d=>d.slice(8)+'/'+d.slice(5,7);
 const option=(v,t,on=false)=>'<option value="'+esc(v)+'" '+(on?'selected':'')+'>'+esc(t)+'</option>';
 function tell(m){msg.textContent=m;clearTimeout(tell.timer);tell.timer=setTimeout(()=>msg.textContent='',6500)}
 async function authHeaders(json){const t=await token();return {...(t?{Authorization:'Bearer '+t}:{}),...(json?{'Content-Type':'application/json'}:{})}}
-async function api(path,data){const r=await fetch('/api/'+path,{...(data?{method:'POST',body:JSON.stringify(data)}:{}),headers:await authHeaders(!!data)});const j=await r.json().catch(()=>({}));if(!r.ok)throw Object.assign(Error(j.error||'Falha ao acessar os dados.'),{details:j});return j}
+async function api(path,data){const r=await fetch('/api/'+path,{...(data?{method:'POST',body:JSON.stringify(data)}:{}),headers:await authHeaders(!!data)});const j=await r.json().catch(()=>null);if(!j)throw Error('Resposta inválida do servidor (HTTP '+r.status+'). Recarregue a página.');if(!r.ok)throw Object.assign(Error(j.error||'Falha ao acessar os dados.'),{details:j});return j}
 async function refresh(){state=await api('state');render()}
 const teams=()=>state.isAdmin?state.platoons:[state.scope];
 function render(){

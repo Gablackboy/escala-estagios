@@ -56,7 +56,7 @@ export default {async fetch(req,context){
  }
 }};
 async function handle(req,env){
- const url=new URL(req.url,'https://'+(req.headers.get('host')||'localhost')),path=url.pathname.replace(/^\/api\/index/,'')||'/';
+ const url=new URL(req.url,'https://'+(req.headers.get('host')||'localhost')),path=url.pathname==='/api/index'?'/':url.pathname;
  if(path==='/')return new Response(page(env),{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
  if(!env.RPC&&!env.IDENTIFY&&(!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY||!env.SUPABASE_PUBLISHABLE_KEY))return json({error:'Servidor sem configuração: defina SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY nas variáveis de ambiente da Vercel e faça um novo deploy.',code:'config'},503);
  const who=await identify(req,env);
