@@ -90,9 +90,15 @@ function page(env){
  const config=JSON.stringify({url:env.SUPABASE_URL||'',key:env.SUPABASE_PUBLISHABLE_KEY||''}).replace(/</g,'\\u003c');
  return HTML.replace('/*CONFIG*/{}',()=>config);
 }
-export default {async fetch(req,env=process.env){
- const url=new URL(req.url),path=url.pathname.replace(/^\/api\/index/,'')||'/';
+// A Vercel pode passar um segundo argumento (contexto); o ambiente real é process.env.
+export default {async fetch(req,context){
+ try{return await handle(req,context&&(context.SUPABASE_URL||context.RPC)?context:process.env)}
+ catch(e){console.error('escala:',e);return json({error:'Erro interno do servidor. Veja os logs da função na Vercel.',code:'server'},500)}
+}};
+async function handle(req,env){
+ const url=new URL(req.url,'https://'+(req.headers.get('host')||'localhost')),path=url.pathname.replace(/^\/api\/index/,'')||'/';
  if(path==='/')return new Response(page(env),{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
+ if(!env.RPC&&!env.IDENTIFY&&(!env.SUPABASE_URL||!env.SUPABASE_SECRET_KEY||!env.SUPABASE_PUBLISHABLE_KEY))return json({error:'Servidor sem configuração: defina SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY e SUPABASE_SECRET_KEY nas variáveis de ambiente da Vercel e faça um novo deploy.',code:'config'},503);
  const who=await identify(req,env);
  if(!who)return json({error:'Entre para acessar as escalas.',code:'signin'},401);
  const email=who.email,rpc=database(env),isAdmin=await isOwner(email);
@@ -171,7 +177,7 @@ export default {async fetch(req,env=process.env){
  }else return json({error:'Operação indisponível.'},403);
  return json({ok:true});
  }catch(e){return json({error:/INCOMPATIBLE_TEAM/.test(e.message)?'Há um militar de outro pelotão nessa vaga. Retire a escalação antes de mudar o pelotão.':e.code==='23505'||e.code==='23503'||e.code==='23514'?'Cadastro duplicado ou inválido. Confira CPF e número por pelotão. O lote foi cancelado.':e.message},400)}
-}};
+}
 function sameDocument(rg,cpf){
  const value=rg.toUpperCase().replace(/[.\s-]/g,'');
  return value===cpf||(cpf.includes('X')&&/^\d{11}$/.test(value)&&value.slice(0,3)===cpf.slice(0,3)&&value.slice(-2)===cpf.slice(-2));
