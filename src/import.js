@@ -1,4 +1,4 @@
-const columns=['Pelotão','Número de aluno','Nome completo','Nome de Guerra','CPF','RG'];
+const columns=['Pelotão','Número de aluno','Nome completo','Nome de Guerra','CPF','RG','E-mail funcional'];
 const normalize=s=>String(s||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function csv(text){
  const sep=text.split(/\r?\n/)[0].includes(';')?';':',',rows=[];let row=[],value='',quoted=false;
@@ -25,7 +25,7 @@ async function workbook(file){
  const sheetName=[...entries.keys()].find(k=>/^xl\/worksheets\/sheet\d+\.xml$/.test(k));
  const sheet=await xml(sheetName),strings=await xml('xl/sharedStrings.xml');if(!sheet)throw Error('A planilha não contém uma aba.');
  const shared=Array.from(strings?.getElementsByTagName('si')||[],n=>n.textContent);
- return Array.from(sheet.getElementsByTagName('row'),row=>{const a=[];for(const c of row.getElementsByTagName('c')){
+ return Array.from(sheet.getElementsByTagName('row'),row=>{const a=[];a.sheetRow=Number(row.getAttribute('r'))||undefined;for(const c of row.getElementsByTagName('c')){
  const letters=c.getAttribute('r').replace(/\d/g,''),i=[...letters].reduce((s,x)=>s*26+x.charCodeAt(0)-64,0)-1;
  const value=c.getElementsByTagName('v')[0]?.textContent||'';a[i]=c.getAttribute('t')==='s'?shared[+value]:c.getAttribute('t')==='inlineStr'?c.textContent:value}return a})
 }

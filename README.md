@@ -1,29 +1,7 @@
-# Escala CFP
+# Escala CFP — ChatGPT Sites
 
-Sistema de escala de estágios do CFP (Corpo de Bombeiros Militar do Paraná). Roda como uma Função da Vercel, com banco e login no Supabase.
+Código da versão 13. Esta pasta usa ChatGPT Sites e D1. O projeto Vercel está na raiz do repositório.
 
-## Estrutura
+Use Node.js 22.13 ou superior. Execute `npm run dev` para uma prévia local com identidades de teste e banco em memória. Execute `npm run build` para gerar o Worker. A suíte em `node --test scripts/regression.test.mjs` também requer pdftotext e Python com openpyxl.
 
-- `src/`: HTML, CSS, cliente, servidor e regras de escala.
-- `build.mjs`: gera `src/page.generated.js` (a página, com o cliente empacotado; fica versionado). `api/index.js` só reexporta `src/server.js`, a função da Vercel.
-- `supabase/migrations/`: SQL do banco (schema `escala` + funções `public.escala_*`).
-- `scripts/dev.mjs`: servidor local.
-
-## Configuração
-
-1. **Banco:** rode `supabase/migrations/20261211000000_escala.sql` no SQL Editor do projeto Supabase. As tabelas ficam no schema `escala`, fora da API REST; só a chave secreta do servidor chama as funções.
-2. **Login:** em Authentication > Providers, ative o Google. Em Authentication > URL Configuration, cadastre o domínio da Vercel em Site URL / Redirect URLs.
-3. **Vercel:** em Settings > Environment Variables, defina `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY` (e, opcional, `SUPABASE_JWKS_URL`). Veja `.env.example`. A chave secreta nunca deve ir para o repositório.
-
-## Acesso
-
-O servidor valida o token do Supabase (assinatura via JWKS, emissor e audiência) e exige login Google. Só contas `@cbm.pr.gov.br` entram, exceto o administrador. Escalantes novos ficam como pedido pendente até o administrador liberar o pelotão.
-
-## Execução local
-
-Requer Node.js 20+. Copie `.env.example` para `.env`, preencha e rode:
-
-```bash
-npm install
-npm run dev
-```
+No ambiente de hospedagem, configure CFP_OWNER_EMAIL com o endereço do administrador. Para o vínculo legado opcional do Echo, configure CFP_CONFIRMED_ECHO_EMAIL e CFP_CONFIRMED_ECHO_PERSON no servidor. Os valores reais ficam fora do repositório.

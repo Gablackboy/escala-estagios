@@ -1,8 +1,5 @@
-# secrets and local data
+dist/
+
 .env
 .env.*
 !.env.example
-*.db
-*.sqlite
-node_modules/
-.vercel/
