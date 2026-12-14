@@ -8,7 +8,7 @@ const bundled=await build({stdin:{contents:clientSource,resolveDir:process.cwd()
 const script=bundled.outputFiles[0].text.replaceAll('</script','<\\/script');
 const styles=await read('src/style.css');
 const html=(await read('src/index.html')).replace('/*STYLE*/',()=>styles).replace('<script type="module">/*APP*/</script>',()=>'<script type="module">'+script+'</script>');
-const server=await join(['rules.js','database.js','registry.js','report.js','calendar.js','google.js','pdf.js','workbook.js','server.js']);
+const server=await join(['rules.js','database.js','registry.js','report.js','calendar.js','google.js','pdf.js','workbook.js','routes.js']);
 const schedule=(await read('src/schedule.mjs')).replaceAll('export const','const');
 await mkdir('lib',{recursive:true});
 await writeFile('lib/server.js',schedule+'\nconst HTML='+JSON.stringify(html)+';\n'+server);
