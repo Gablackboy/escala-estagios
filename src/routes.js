@@ -94,7 +94,7 @@ export function createWorker({owner,clock=()=>new Date(),fetcher=fetch}={}){
   try{
    if(path==='/'&&req.method==='GET')return new Response(HTML,{headers:{...headers,'Content-Type':'text/html; charset=utf-8'}});
    if(path.startsWith('/agenda/')&&path!=='/agenda/google/retorno'&&req.method==='GET')return await publicFeed(db,path,url.origin);
-   const a=await identify(req,db,owner||(email=>!!env.CFP_OWNER_EMAIL&&email===clean(env.CFP_OWNER_EMAIL).toLowerCase()),env.CFP_CONFIRMED_ECHO_PERSON,clean(env.CFP_CONFIRMED_ECHO_EMAIL).toLowerCase()),today=localDay(clock());
+   const a=await identify(req,db,owner||(email=>!!env.CFP_OWNER_EMAIL&&email===clean(env.CFP_OWNER_EMAIL).replace(/^["']+|["']+$/g,'').trim().toLowerCase()),env.CFP_CONFIRMED_ECHO_PERSON,clean(env.CFP_CONFIRMED_ECHO_EMAIL).toLowerCase()),today=localDay(clock());
    const kick=()=>{if(googleReady(env)&&ctx?.waitUntil)ctx.waitUntil(syncPending(db,env,fetcher).catch(()=>{}));};
    if(req.method==='GET'){
     if(path==='/agenda/google/retorno'){const res=await finishGoogle(db,a,env,url,fetcher);kick();return res;}

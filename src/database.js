@@ -26,7 +26,7 @@ async function identify(req,db,owner,confirmedEchoId,confirmedEmail){
  const email=clean(req.headers.get('oai-authenticated-user-email')).toLowerCase();
  if(!uid||!email)reject('Entre com a sua conta para consultar a escala.',401,'signin');
  const admin=await owner(email);
- if(!admin&&!official(email))reject('Entre com seu e-mail funcional @cbm.pr.gov.br.',403,'domain');
+ if(!admin&&!official(email))reject('Entre com seu e-mail funcional @cbm.pr.gov.br. Conta usada: '+email+'. Se você é o administrador, confira se este e-mail é igual ao da variável CFP_OWNER_EMAIL na Vercel e faça um novo deploy.',403,'domain');
  let p=await one(db,'SELECT * FROM effective_profiles WHERE lower(email)=lower(?)',email);
  if(!p&&confirmedEchoId&&email===confirmedEmail){
   await restoreConfirmedLink(db,email,confirmedEchoId);p=await one(db,'SELECT * FROM effective_profiles WHERE lower(email)=lower(?)',email);
