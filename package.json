@@ -1,1 +1,17 @@
-{"type":"module","scripts":{"build":"node build.mjs","dev":"node scripts/preview.mjs"}}
+{
+  "name": "escala-estagios",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node build.mjs && node --test scripts/regression.test.mjs scripts/handler.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.0.0",
+    "@vercel/functions": "^4.0.0",
+    "jose": "^6.0.0",
+    "postgres": "^3.4.0"
+  },
+  "devDependencies": { "esbuild": "^0.25.0" }
+}

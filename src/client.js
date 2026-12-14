@@ -15,8 +15,10 @@ function applyTheme(){const dark=document.documentElement.dataset.theme!=='light
 el('theme').onclick=()=>{const next=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=next;try{localStorage.setItem('escala-theme',next)}catch{}applyTheme();};applyTheme();
 function tell(m){if(dialog.open){let notice=el('dialog-message');if(!notice){notice=document.createElement('p');notice.id='dialog-message';notice.setAttribute('role','status');dialog.append(notice);}notice.textContent=m;}msg.textContent=m;clearTimeout(tell.timer);tell.timer=setTimeout(()=>msg.textContent='',8500);}
 async function api(path,data){
- const response=await fetch('/api/'+path,data===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
- const result=await response.json();if(!response.ok)throw Object.assign(Error(result.error||'Falha ao consultar o sistema.'),{code:result.code,status:response.status});return result;
+ await authReady;
+ const auth=accessToken?{Authorization:'Bearer '+accessToken}:{};
+ const response=await fetch('/api/'+path,data===undefined?{headers:auth}:{method:'POST',headers:{'Content-Type':'application/json',...auth},body:JSON.stringify(data)});
+ const result=await response.json().catch(()=>{throw Error('Resposta inválida do servidor. Atualize a página e tente novamente.')});if(!response.ok)throw Object.assign(Error(result.error||'Falha ao consultar o sistema.'),{code:result.code,status:response.status});return result;
 }
 async function action(button,fn){if(button)button.disabled=true;try{await fn();}catch(e){tell(e.message);}finally{if(button)button.disabled=false;}}
 function modal(title,content){
@@ -74,6 +76,8 @@ function pdfUI(){
 }
 function signInScreen(e){
  el('profile').hidden=el('signout').hidden=true;
- app.innerHTML='<section class="login"><h1>Escala CFP</h1><p>'+esc(e.message)+'</p>'+(e.code==='signin'?'<p>Selecione Continuar com Google e use seu e-mail @cbm.pr.gov.br. Para administrar o site, entre com a conta proprietária.</p><a class="action" target="_top" href="/signin-with-chatgpt?return_to=/">Entrar com a conta funcional</a>':e.code==='domain'||e.code==='unlinked'?'<a class="action" target="_top" href="/signout-with-chatgpt?return_to=/">Trocar conta</a>':'<button id="retry">Tentar novamente</button>')+'</section>';
+ app.innerHTML='<section class="login"><h1>Escala CFP</h1><p>'+esc(e.message)+'</p>'+(e.code==='signin'?'<p>Entre com o Google usando seu e-mail @cbm.pr.gov.br. Para administrar o site, entre com a conta proprietária.</p><button class="action" id="google-in" type="button">Entrar com o Google</button>':e.code==='domain'||e.code==='unlinked'?'<button class="action" id="switch-account" type="button">Trocar conta</button>':'<button id="retry">Tentar novamente</button>')+'</section>';
  if(el('retry'))el('retry').onclick=()=>refresh().catch(signInScreen);
+ if(el('google-in'))el('google-in').onclick=e=>action(e.currentTarget,signInWithGoogle);
+ if(el('switch-account'))el('switch-account').onclick=signOutEverywhere;
 }

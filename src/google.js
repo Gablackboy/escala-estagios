@@ -37,7 +37,7 @@ async function finishGoogle(db,a,env,url,fetcher){
  if(!response.ok)denied();const user=await response.json();
  if(!user.email_verified||user.email?.toLowerCase()!==a.email||!official(a.email))reject('Autorize a mesma conta funcional vinculada ao seu cadastro.',403);
  const secret=await encryptToken(env,tokens.refresh_token);
- await mutate(db,a,[stmt(db,"INSERT INTO google_links(person,email,secret) VALUES(?,?,?) ON CONFLICT(person) DO UPDATE SET email=excluded.email,secret=excluded.secret,version=version+1,error=''",a.id,a.email,secret),
+ await mutate(db,a,[stmt(db,"INSERT INTO google_links(person,email,secret) VALUES(?,?,?) ON CONFLICT(person) DO UPDATE SET email=excluded.email,secret=excluded.secret,version=google_links.version+1,error=''",a.id,a.email,secret),
   stmt(db,"INSERT INTO changes(actor,kind,new_person,fields) SELECT actor,'Google Agenda vinculado',?,'agenda' FROM change_context",a.id)]);
  return new Response(null,{status:303,headers:{...headers,Location:'/?agenda=google'}});
 }

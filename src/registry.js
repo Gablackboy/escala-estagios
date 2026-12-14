@@ -103,7 +103,7 @@ async function registryRequest(db,actor,body,mode){
    if(e.previous.platoon!==e.data.platoon){
     const {roster}=await rosterData(db);
     const incompatible=roster.filter(s=>s.day>=localDay()&&(e.data.platoon==='Coordenação'||(s.team&&s.team!==e.data.platoon))).map(s=>s.key);
-    ops.push(expect(db,'NOT EXISTS(SELECT 1 FROM assignments WHERE person=? AND cancelled=0 AND slot IN (SELECT value FROM json_each(?)))',e.target,JSON.stringify(incompatible)));
+    ops.push(expect(db,'NOT EXISTS(SELECT 1 FROM assignments WHERE person=? AND cancelled=0 AND slot IN (SELECT jsonb_array_elements_text(?::jsonb)))',e.target,JSON.stringify(incompatible)));
    }
   }
   ops.push(registryWrite(db,e));

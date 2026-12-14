@@ -103,6 +103,7 @@ async function logUI(token){
  el('entries').insertAdjacentHTML('beforeend',r.rows.map(x=>'<article class="item"><b>'+esc(x.kind)+'</b> · '+esc(new Date(x.at).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}))+'<div>'+esc(x.actor)+'</div><div>'+esc([x.day?dateLabel(x.day):'',x.slot||'',x.old_name?'Anterior: '+x.old_name:'',x.new_name?'Atual: '+x.new_name:'',x.old_team,x.new_team,x.fields,x.detail,x.reason].filter(Boolean).join(' · '))+'</div></article>').join('')||'<p>Nenhuma alteração registrada.</p>');cursor=r.next;el('more').hidden=!cursor;}
  el('more').onclick=e=>action(e.target,page);await page();
 }
+el('signout').onclick=signOutEverywhere;
 refresh().catch(signInScreen);
 
 function sheetUI(){

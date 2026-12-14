@@ -19,7 +19,7 @@ async function restoreConfirmedLink(db,email,personId){
  if(!candidate)return;
  const eligible="NOT EXISTS(SELECT 1 FROM legacy_binding WHERE email=?) AND NOT EXISTS(SELECT 1 FROM people WHERE email=?) AND NOT EXISTS(SELECT 1 FROM access_requests WHERE email=? AND status='denied')";
  const guardActor={role:'admin',email:'Migração de vínculo confirmado pelo administrador',id:null,team:''};
- await mutate(db,guardActor,[stmt(db,"UPDATE people SET email=?,version=version+1 WHERE id=? AND email IS NULL AND version=0 AND active=1 AND access_enabled=1 AND platoon='Echo' AND "+eligible,email,personId,email,email,email),stmt(db,"INSERT OR IGNORE INTO legacy_binding(email,person,team) SELECT email,id,'Echo' FROM people WHERE id=? AND email=? AND active=1 AND access_enabled=1 AND platoon='Echo' AND changes()=1",personId,email)],{},'Vínculo nominal confirmado na transição da versão 5.');
+ await mutate(db,guardActor,[stmt(db,"UPDATE people SET email=?,version=version+1 WHERE id=? AND email IS NULL AND version=0 AND active=1 AND access_enabled=1 AND platoon='Echo' AND "+eligible,email,personId,email,email,email),stmt(db,"INSERT INTO legacy_binding(email,person,team) SELECT email,id,'Echo' FROM people WHERE id=? AND email=? AND active=1 AND access_enabled=1 AND platoon='Echo' ON CONFLICT DO NOTHING",personId,email)],{},'Vínculo nominal confirmado na transição da versão 5.');
 }
 async function identify(req,db,owner,confirmedEchoId,confirmedEmail){
  const uid=clean(req.headers.get('oai-authenticated-user-id'));
@@ -27,16 +27,16 @@ async function identify(req,db,owner,confirmedEchoId,confirmedEmail){
  if(!uid||!email)reject('Entre com a sua conta para consultar a escala.',401,'signin');
  const admin=await owner(email);
  if(!admin&&!official(email))reject('Entre com seu e-mail funcional @cbm.pr.gov.br.',403,'domain');
- let p=await one(db,'SELECT * FROM effective_profiles WHERE email=? COLLATE NOCASE',email);
+ let p=await one(db,'SELECT * FROM effective_profiles WHERE lower(email)=lower(?)',email);
  if(!p&&confirmedEchoId&&email===confirmedEmail){
-  await restoreConfirmedLink(db,email,confirmedEchoId);p=await one(db,'SELECT * FROM effective_profiles WHERE email=? COLLATE NOCASE',email);
+  await restoreConfirmedLink(db,email,confirmedEchoId);p=await one(db,'SELECT * FROM effective_profiles WHERE lower(email)=lower(?)',email);
  }
  if(admin)return {uid,email,role:'admin',team:p?.platoon||'',id:p?.active&&p.access_enabled?p.id:null,scopes:TEAMS};
  const blocked=()=>reject('Seu cadastro ainda não foi liberado para este e-mail. Procure o administrador.',403,'unlinked');
  if(!p||!p.active||!p.access_enabled)blocked();
  let link=await one(db,'SELECT uid,email FROM identity_links WHERE person=?',p.id);
  if(!link){
-  await stmt(db,'INSERT OR IGNORE INTO identity_links(person,uid,email) SELECT id,?,email FROM people WHERE id=? AND email=? AND active=1 AND access_enabled=1',uid,p.id,email).run();
+  await stmt(db,'INSERT INTO identity_links(person,uid,email) SELECT id,?,email FROM people WHERE id=? AND email=? AND active=1 AND access_enabled=1 ON CONFLICT DO NOTHING',uid,p.id,email).run();
   link=await one(db,'SELECT uid,email FROM identity_links WHERE person=?',p.id);
  }
  if(link?.uid!==uid||link.email!==email)blocked();
@@ -57,8 +57,8 @@ function dbError(err){
  const m=String(err.message);
  if(/SCOPE_DENIED|USE_INACTIVATION|IMMUTABLE_HISTORY/.test(m))return json({error:'Operação fora da sua permissão.'},403);
  if(/INCOMPATIBLE_TEAM/.test(m))return json({error:'Há um militar de outro pelotão nesta vaga. Ajuste a escalação antes de mudar o pelotão.'},409);
- if(/UNIQUE|CHECK|constraint|write_checks/i.test(m))return json({error:'Dados duplicados, inválidos ou alterados por outro usuário. Atualize a página e revise antes de salvar.'},409);
- console.error('Escala CFP: falha ao processar operação',err.name);
+ if(/UNIQUE|CHECK|constraint|write_checks|duplicate key|violates/i.test(m))return json({error:'Dados duplicados, inválidos ou alterados por outro usuário. Atualize a página e revise antes de salvar.'},409);
+ console.error('Escala CFP: falha ao processar operação',err.name,err.code||'',m.slice(0,300));
  return json({error:'Falha ao processar a solicitação. Tente novamente.'},500);
 }
 async function rosterData(db){
@@ -74,7 +74,7 @@ function record(p){
   active:!!p.active,accessEnabled:!!p.access_enabled,role:p.platoon==='Coordenação'?'auditor':p.profile,scopes:JSON.parse(p.teams||'[]'),linked:!!p.linked,version:p.version};
 }
 const directorySQL='SELECT p.*,e.profile,e.teams,EXISTS(SELECT 1 FROM identity_links l WHERE l.person=p.id) AS linked FROM people p JOIN effective_profiles e ON e.id=p.id';
-async function directory(db){return (await all(db,directorySQL+' ORDER BY p.platoon,CAST(p.num AS INTEGER),p.name')).map(record);}
+async function directory(db){return (await all(db,directorySQL+' ORDER BY p.platoon,CASE WHEN p.num ~ \'^[0-9]+$\' THEN p.num::numeric ELSE 0 END,p.name')).map(record);}
 function summaryPerson(p,a){
  return {id:p.id,platoon:p.platoon,num:p.num,name:p.name,alias:p.alias,active:p.active,missing:missingFields(p),version:p.version,
   ...(a.role==='admin'?{email:p.email,role:p.role,scopes:p.scopes,linked:p.linked,accessEnabled:p.accessEnabled}:{})};
