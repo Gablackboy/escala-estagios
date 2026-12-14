@@ -55,6 +55,8 @@ async function mutate(db,a,ops,s={},reason=''){
 function dbError(err){
  if(err.status)return json({error:err.message,code:err.code},err.status);
  const m=String(err.message);
+ if(/relation "?[\w.]*"? does not exist|schema "escala" does not exist|42P01/.test(m+(err.code||'')))return json({error:'O banco ainda não foi preparado: rode a migração supabase/migrations/20261214000000_escala_v13.sql no SQL Editor do Supabase.',code:'setup'},503);
+ if(/password authentication|ECONNREFUSED|ENOTFOUND|CONNECT_TIMEOUT|Tenant or user not found/i.test(m+(err.code||'')))return json({error:'Não foi possível conectar ao banco. Confira a DATABASE_URL (pooler do Supabase) e a senha.',code:'setup'},503);
  if(/SCOPE_DENIED|USE_INACTIVATION|IMMUTABLE_HISTORY/.test(m))return json({error:'Operação fora da sua permissão.'},403);
  if(/INCOMPATIBLE_TEAM/.test(m))return json({error:'Há um militar de outro pelotão nesta vaga. Ajuste a escalação antes de mudar o pelotão.'},409);
  if(/UNIQUE|CHECK|constraint|write_checks|duplicate key|violates/i.test(m))return json({error:'Dados duplicados, inválidos ou alterados por outro usuário. Atualize a página e revise antes de salvar.'},409);
